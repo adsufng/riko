@@ -37,9 +37,16 @@ except ImportError:
     class _BrokenResourceError(Exception):
         """Stands in for AnyIO's error when the async extra is missing."""
 
+    class _EndOfStreamError(Exception):
+        """Stands in for AnyIO's end of stream when the async extra is missing."""
+
+    class _WouldBlockError(Exception):
+        """Stands in for AnyIO's non-blocking read error without the async extra."""
+
     BrokenResourceError: type[Exception] = _BrokenResourceError
     CancelScope: type | None = None
     CapacityLimiter: type | None = None
+    EndOfStream: type[Exception] = _EndOfStreamError
     Event: type | None = None
     HTTPStatusError: type[Exception] | None = None
     HTTPXResponse: object = None
@@ -50,6 +57,7 @@ except ImportError:
     Path: object = None
     Semaphore: type | None = None
     TimeoutException: type[Exception] | None = None
+    WouldBlock: type[Exception] = _WouldBlockError
     async_open: Func[object] = lambda *_, **_kw: None
     async_sleep: Func[object] = lambda *_, **_kw: None
     asyncify: Func[object] = lambda *_, **_kw: None
@@ -81,11 +89,13 @@ else:
         BrokenResourceError,
         CancelScope,
         CapacityLimiter,
+        EndOfStream,
         Event,
         Lock,
         NamedTemporaryFile,
         Path,
         Semaphore,
+        WouldBlock,
         create_memory_object_stream,
         create_task_group,
         current_effective_deadline,
@@ -141,6 +151,7 @@ __all__ = [
     "BrokenResourceError",
     "CancelScope",
     "CapacityLimiter",
+    "EndOfStream",
     "Event",
     "HTTPStatusError",
     "HTTPXResponse",
@@ -151,6 +162,7 @@ __all__ = [
     "Path",
     "Semaphore",
     "TimeoutException",
+    "WouldBlock",
     "async_open",
     "async_sleep",
     "asyncify",

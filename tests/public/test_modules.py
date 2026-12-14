@@ -982,14 +982,12 @@ class TestReceive:
 
                 await alist(async_send_pipe([{"x": 0}], others=["async-live-name"]))
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=TimeoutError,
-        reason="a bounded async receive wait is not yet implemented",
-    )
+    @pytest.mark.parametrize("max_wait", [0, 0.05])
     @async_test
-    async def test_async_receive_without_a_publisher_stops_after_max_wait(self):
-        conf = ReceiveConf(name="never-published", max_wait=0.05)
+    async def test_async_receive_without_a_publisher_stops_after_max_wait(
+        self, max_wait: float
+    ) -> None:
+        conf = ReceiveConf(name="never-published", max_wait=max_wait)
 
         with fail_after(1):
             assert await alist(async_receive_pipe(conf=conf)) == []

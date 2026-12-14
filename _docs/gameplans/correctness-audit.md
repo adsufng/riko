@@ -230,7 +230,7 @@ by execution mode.
   `async_url_open` decodes with the caller/default encoding and ignores the HTTP charset
   while `async_url_read` ignores its explicit `encoding` and returns `response.text`,
   and `fetchpage.async_parser` never forwards `objconf.encoding` at all (**R15**);
-  sync `receive` honors `max_wait` and async does not
+  async `receive` used to ignore the `max_wait` honored by sync `receive`
   ([execution-semantics.md § 7.1](execution-semantics.md#71-async-receive-timeout)).
 * **Detect:** run the same conf through `pipe` and `async_pipe` and diff the outputs,
   including on the edge inputs of § 2. Diff the two implementations side by side — the

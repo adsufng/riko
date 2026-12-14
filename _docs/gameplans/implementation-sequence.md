@@ -3482,7 +3482,7 @@ Deliver:
   forwarded keyword named `item`/`func` cannot collide (the legacy
   `func(item, **fkwargs)` in `riko/modules/receive.py` raises "multiple values for
   argument 'item'" when `func_kwargs` holds `item`; triage 2026-11-19);
-- an explicit disposition for bounded waiting: the tripwire
+- an explicit disposition for bounded waiting: the regression test
   `TestReceive::test_async_receive_without_a_publisher_stops_after_max_wait` in
   `tests/public/test_modules.py` exercises the legacy `receive` module this phase
   deletes, and the object-first subscription contract specifies no `max_wait` equivalent
@@ -3490,8 +3490,8 @@ Deliver:
   migrates that regression test, or retires the legacy timeout and closes its issue
   as superseded; the tripwire does not simply vanish with the module (gameplan audit
   triage 2026-11-05). Decided 2026-11-14: retire it and close the issue as superseded
-  (above). The strict xfail is satisfied by its own `fail_after(1)` backstop firing, not
-  by a bounded wait, so the phase must replace it rather than flip it (test audit
+  (above). Until then the test covers normal completion on idle expiry. Its former
+  strict xfail was satisfied by the `fail_after(1)` backstop firing (test audit
   2026-11-24);
 - Slice 1 (`R7.ports`), landed 2026-11-14:
   `split()` reads its upstream once, keeps only the branches something reads, and is

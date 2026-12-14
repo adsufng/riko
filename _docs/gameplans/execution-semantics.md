@@ -1786,18 +1786,18 @@ error policy.
 
 ### 7.1 Async receive timeout
 
-The current sync and async legacy `receive` implementations do not have equivalent
-timeout behavior: sync polling honors `max_wait`, while the async path can block
-indefinitely. Feed-native async receive must bound the wait itself and map expiry to the
+The legacy `receive` module stops normally after `max_wait` seconds without an item
+in both sync and async mode. The wait starts with the first read and resets after
+each delivery. Expiry preserves the items already received and releases the subscription.
+
+Feed-native async receive must bound the wait itself and map expiry to the
 common timeout policy rather than inventing separate receive-only semantics. R7 removes
 the legacy module after the object-first subscription runtime lands.
 
-Triaged 2026-11-05. The strict-xfail tripwire
+The former strict-xfail test
 `tests/public/test_modules.py::TestReceive::test_async_receive_without_a_publisher_stops_after_max_wait`
-pins the hang: an async receive with no publisher should stop after `max_wait` as the
-sync one does. PR #85's local fix was declined: it raised a new public
-`ReceiveTimeoutError` where sync stops quietly, a receive-only semantics this phase
-deletes along with the module.
+now checks normal completion when no publisher arrives. PR #85's local fix was declined
+because its public `ReceiveTimeoutError` diverged from sync behavior.
 
 ### 7.2 A blocked `anext()` must not outlive the deadline
 

@@ -2,8 +2,8 @@
 """
 Receives items from a named in-process channel.
 
-The sync pipe may emit ``StreamState.PENDING`` while waiting and stops after
-``max_wait`` seconds without an item.
+Both pipes stop after ``max_wait`` seconds without an item. Only the sync pipe
+emits ``StreamState.PENDING`` while waiting.
 
 Examples:
     Basic usage::
@@ -34,6 +34,7 @@ from typing import TYPE_CHECKING, Any
 
 from meza.fntools import dfilter
 
+from riko.bado._backend import EndOfStream, WouldBlock, fail_after
 from riko.base._logging import get_logger
 from riko.base._sentinels import MISSING, StreamState, is_missing_type
 from riko.runtime._pubsub import async_hub, coroutine, sync_hub
@@ -138,11 +139,11 @@ async def async_parser(
     """
     Asynchronously collects items the sender pushes.
 
-    There is no timeout, so this waits forever if the sender never runs.
+    Waits up to ``max_wait`` seconds for the first item and each subsequent item.
 
     Args:
         _: The input stream. Unused; items arrive from the sender.
-        objconf: The module configuration: `name`.
+        objconf: The module configuration: `name` and `max_wait`.
         tuples: Iterable of (item, objconf). Unused.
 
     Keyword Args:
@@ -151,15 +152,25 @@ async def async_parser(
             ``assign``, and ``stream`` are always withheld (default: None).
 
     Returns:
-        Every item received before the sender finished.
+        Every item received before the sender finished or the idle wait expired.
 
     """
     name = objconf.name or "".join(gen_name())
+    max_wait = objconf.max_wait
     fkwargs = _get_func_kwargs(func, **kwargs)
     results: list[Item] = []
 
     async with async_hub.subscribe(name) as receive_stream:
-        async for item in receive_stream:
+        while True:
+            try:
+                if max_wait <= 0:
+                    item = receive_stream.receive_nowait()
+                else:
+                    with fail_after(max_wait):
+                        item = await receive_stream.receive()
+            except (EndOfStream, WouldBlock, TimeoutError):
+                break
+
             results.append(item if func is None else func(item, **fkwargs))
 
     return iter(results)
@@ -241,7 +252,7 @@ async def async_pipe(*args: Any, **kwargs: object) -> Stream:
     """
     Asynchronously receives items pushed by the send module.
 
-    Collects every item the sender pushes and yields them once the sender finishes.
+    Yields the collected items when the sender finishes or the idle wait expires.
 
     Args:
         items (Feed): The input stream. Unused.
@@ -250,6 +261,9 @@ async def async_pipe(*args: Any, **kwargs: object) -> Stream:
 
             name (str): Receiver identifier the sender targets. A random name
                 is generated when unset (default: "").
+
+            max_wait (int | float): Seconds to wait for each item, including the
+                first (default: 5). Set to 0 to receive only items ready immediately.
 
         context (Context): the run environment
 
@@ -260,11 +274,10 @@ async def async_pipe(*args: Any, **kwargs: object) -> Stream:
             are always withheld (default: None).
 
     Yields:
-        Every item received before the sender finished.
+        Each item received, in order.
 
     Notes:
-        ``wait``, ``max_wait`` and ``max_len`` apply to the sync pipe only.
-        This path has no timeout.
+        ``wait`` and ``max_len`` apply to the sync pipe only.
 
     """
     return await async_parser(*args, **kwargs)

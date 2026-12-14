@@ -277,6 +277,8 @@ Fixes
     - An ``assign`` of ``""`` names the field ``""`` instead of the module's name.
     - A ``field`` of ``""`` reads the field ``""`` instead of the whole item.
 
+  - Async ``receive`` stops after ``max_wait`` seconds without an item and yields
+    everything received so far.
   - A pipe with no module is now named after its function instead of crashing.
   - ``strconcat`` now resolves a ``terminal`` reference in a ``part`` list to that
     terminal's next value instead of joining the reference itself as text.

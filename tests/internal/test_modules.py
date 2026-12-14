@@ -55,6 +55,7 @@ from riko.modules._prepare import build_conf
 from riko.modules.filter import pipe as filter_pipe
 from riko.modules.join import pipe as join
 from riko.modules.loop import pipe as loop
+from riko.modules.receive import async_pipe as async_receive
 from riko.modules.send import async_pipe as async_send
 from riko.modules.split import async_pipe as async_split
 from riko.modules.split import pipe as split
@@ -1571,6 +1572,37 @@ async def _receive_first() -> tuple[ItemOrValue, int]:
 
 
 class TestAsyncReceive:
+    @async_test
+    async def test_zero_wait_drains_a_waiting_publisher(self) -> None:
+        anyio = pytest.importorskip("anyio")
+        name = "ready-receiver"
+
+        with fail_after(1):
+            async with create_task_group() as tg:
+                tg.start_soon(async_hub.publish, [name], {"x": 1})
+                await anyio.wait_all_tasks_blocked()
+                stream = async_receive(conf={"name": name, "max_wait": 0})
+                assert [item async for item in stream] == [{"x": 1}]
+
+    @async_test
+    async def test_each_item_resets_the_idle_timeout(self) -> None:
+        name = "idle-receiver"
+        max_wait = 0.2
+
+        async def publish() -> None:
+            # Each gap fits the idle window, but the two together exceed it.
+            for x in (1, 2):
+                await async_sleep(0.12)
+                await async_hub.publish([name], {"x": x})
+
+        with fail_after(3):
+            async with create_task_group() as tg:
+                tg.start_soon(publish)
+                stream = async_receive(conf={"name": name, "max_wait": max_wait})
+                assert [item async for item in stream] == [{"x": 1}, {"x": 2}]
+
+        assert name not in async_hub._slots
+
     @async_test
     async def test_async_receive_does_not_materialize(self):
         """
